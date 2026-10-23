@@ -1,0 +1,71 @@
+# Example settings: copy to config.yaml and edit. config.yaml is yours and stays out of git.
+# What to look for and how aggressively to apply. Redeploy after editing
+# (dry run, pause, and run-now can also be toggled from the dashboard).
+
+search:
+  # Company job boards to watch. The token is the slug in the board URL:
+  #   job-boards.greenhouse.io/<token>   jobs.lever.co/<token>   jobs.ashbyhq.com/<token>
+  # Run `autoapply check-boards` to confirm each one resolves.
+  boards:
+    greenhouse: [gitlab, discord]
+    lever: [spotify]
+    ashby: [notion, linear]
+
+  # 'Always consider' titles skip the AI title screen and are always scored. Every other
+  # title in a wanted location goes through the AI title screen, which keeps anything
+  # plausibly relevant, so this list doesn't need to be complete.
+  title_include:
+    - data analyst
+    - business analyst
+    - reporting
+
+  # Titles containing any of these are dropped before any AI sees them (certain non-fits only).
+  title_exclude:
+    - intern
+    - director
+    - vice president
+    - account executive
+
+  # Wanted locations (whole-word, case-insensitive match against the job's location text).
+  locations: ["Chicago", "IL"]
+  # Remote jobs pass unless their location names one of location_exclude.
+  allow_remote: true
+  location_exclude: [Europe, EMEA, UK, United Kingdom, London, Ireland, Germany, France, Spain,
+                     Netherlands, Poland, India, APAC, Asia, Japan, Singapore, Australia,
+                     Canada, Brazil, LATAM, Mexico, Israel]
+  exclude_companies: []      # e.g. your current and recent employers
+  max_age_days: 30
+
+  # Free-text preferences Claude weighs when scoring fit. Write it the way you'd brief a recruiter:
+  # the kinds of roles you want, the ones you don't, level, location, and pay.
+  preferences: |
+    Target roles: data analyst and business analyst jobs, at roughly 2-4 years of experience.
+    Not a fit: people-manager roles, sales, or 8+ years of experience.
+    Remote (US) is preferred; hybrid in Chicago is also fine.
+    Target base salary $70k-$90k; no salary listed is neutral.
+
+matching:
+  min_score: 70              # 0–100 fit score needed to apply
+  max_scored_per_cycle: 2000 # cap on scoring calls per run (Haiku: well under 1 cent each)
+
+apply:
+  mode: approve              # drafts only: the Chrome extension fills each form in your browser and you submit
+  max_per_day: 15            # new drafts per rolling 24h (the dashboard's Settings page overrides this)
+  max_per_company: 2         # submissions per company within company_window_days
+  company_window_days: 30
+  delay_seconds: [45, 150]   # random pause between submissions
+  auto_accept_required_consents: true   # tick required privacy/data-processing checkboxes
+  cover_letter: when_asked   # always | when_asked | never
+  tailor_resume: true
+  paper: Letter
+  headless: true
+  page_timeout_seconds: 45
+
+schedule:
+  enabled: true
+  interval_hours: 4
+
+llm:
+  # Cheaper pairing. For the strongest (and ~2x pricier) writing, set model: claude-opus-5-5.
+  model: claude-sonnet-5-5          # tailoring, fact-checks, cover letters, form answers
+  scoring_model: claude-haiku-5-5   # fit scoring
