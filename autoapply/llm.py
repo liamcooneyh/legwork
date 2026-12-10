@@ -519,7 +519,9 @@ class LLM:
             "that wording intact, so a shared or demo project never reads as his own production work. Never write "
             "in the first person ('I', 'my') in a bullet. Every claim, "
             "number, tool, and scope in the text must appear in the cited bullets; when in doubt, keep the "
-            "original wording. Write the current role's bullets in the present tense and every other role's in the past "
+            "original wording. Write the current role's ongoing work in the present tense, but keep a current-role "
+            "bullet in the past tense when the profile writes it that way (finished work, like a completed "
+            "migration or a tool that was built and now runs). Write every other role's bullets in the past "
             "tense. Keep the voice confident and active: lead with what was built or done and what it did, never flat "
             "or apologetic. Reword a bullet only "
             "to tighten it or to use the posting's term for the same thing; don't add tool names or stack lists to "
@@ -722,7 +724,8 @@ class LLM:
         now = [f"{e.company} ({e.title})" for e in self.profile.experience if e.end.strip().lower() in ("present", "current", "")]
         past = [e.company for e in self.profile.experience if f"{e.company} ({e.title})" not in now]
         listed = past[0] if len(past) < 2 else (" and ".join(past) if len(past) == 2 else ", ".join(past[:-1]) + ", and " + past[-1])
-        return (f"Tense: the current role is {' and '.join(now) or 'none'}; describe it in the present tense. "
+        return (f"Tense: the current role is {' and '.join(now) or 'none'}; describe its ongoing work in the present tense, "
+                "but keep the past tense where its profile bullet uses it, because that work is finished. "
                 f"{listed} {'are' if len(past) != 1 else 'is'} past: describe that work in the past tense, "
                 "even where the profile's bullets use the present. ")
 
