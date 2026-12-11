@@ -49,6 +49,7 @@ class WorkAuthorization(BaseModel):
 
 class Preferences(BaseModel):
     desired_salary: str = ""
+    salary_floor: int = 0       # never ask below this when a posting's range allows more
     willing_to_relocate: bool | None = None
     relocation_notes: str = ""
     start_date: str = ""

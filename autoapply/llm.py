@@ -992,7 +992,7 @@ class LLM:
                      else "the company's own careers page / job board")
         from .apply.mapping import salary_band
 
-        band = salary_band(job.get("compensation"))
+        band = salary_band(job.get("compensation"), self.profile.preferences.salary_floor)
         salary_rule = (
             (f"- Salary: this posting lists {job.get('compensation')}, so the candidate's expectation for this job is "
              f"{band} (use these exact round figures, instead of preferences.desired_salary). " if band else

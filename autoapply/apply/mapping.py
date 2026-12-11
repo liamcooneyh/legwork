@@ -240,7 +240,6 @@ def salary_numbers(text: str) -> list[float]:
     return out
 
 
-SALARY_FLOOR = 60_000   # never ask below this when the posting's range allows more
 SALARY_BAND = 30_000
 HOURS_PER_YEAR = 2080
 
@@ -252,11 +251,11 @@ def _pay_numbers(text: str, hourly: bool = False) -> list[float]:
     return salary_numbers(text)
 
 
-def salary_band(compensation: str | None) -> str | None:
+def salary_band(compensation: str | None, lowest: int = 0) -> str | None:
     """What to ask for when the posting lists pay: a $30k band ending at the top of their range,
-    starting no higher than their midpoint (wide ranges span levels) and no lower than the floor or
-    their own minimum.
-    If their top is under the floor, their top: an answer above a posted range can get filtered out."""
+    starting no higher than their midpoint (wide ranges span levels) and no lower than `lowest` (the
+    profile's salary_floor) or their own minimum.
+    If their top is under that, their top: an answer above a posted range can get filtered out."""
     if not compensation:
         return None
     hourly = bool(re.search(r"hour|\bhr\b|/\s*h\b", compensation, re.I))
@@ -265,7 +264,7 @@ def salary_band(compensation: str | None) -> str | None:
     if not nums or not all(30_000 <= n * scale <= 1_000_000 for n in nums):
         return None
     low_posted, top = min(nums), max(nums)
-    floor, width = SALARY_FLOOR / scale, SALARY_BAND / scale
+    floor, width = lowest / scale, SALARY_BAND / scale
     low = max(floor, low_posted, min(top - width, (low_posted + top) / 2))
     # Round figures: yearly to the nearest $5k (hourly to the dollar), never below their minimum
     # or above their top.
@@ -293,7 +292,7 @@ def expected(field: dict, profile: Profile, accept_consents: bool, compensation:
     if category in CHECKED and not ambiguous:
         if category not in ("authorized", "sponsorship", "salary") and not field.get("options"):
             return None  # demographic checks only make sense on pick-one questions, not free text
-        value = (salary_band(compensation) if category == "salary" else None) or \
+        value = (salary_band(compensation, profile.preferences.salary_floor) if category == "salary" else None) or \
             sensitive_value(category, profile, accept_consents)
         return (category, value) if value else None
     if category is None:

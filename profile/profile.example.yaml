@@ -19,6 +19,7 @@ work_authorization:
 
 preferences:
   desired_salary: ""           # used verbatim, e.g. "$120k–$140k"
+  salary_floor: 0              # never ask below this when a posting's range allows more
   willing_to_relocate: null
   start_date: "Two weeks after offer"
   notice_period: "Two weeks"
