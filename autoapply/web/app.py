@@ -766,7 +766,8 @@ def artifact(path: str):
     target = (root / path).resolve()
     if root not in target.parents or not target.is_file():
         raise HTTPException(404)
-    return FileResponse(target)
+    # Drafts get corrected in place, so the browser checks for a newer copy every time.
+    return FileResponse(target, headers={"Cache-Control": "no-cache"})
 
 
 # ---------------------------------------------------------------- application tracking
