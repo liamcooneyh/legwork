@@ -6,5 +6,6 @@ data
 *.egg-info
 **/__pycache__
 tests
+docs
 master_resume.pdf
 # profile/ is deliberately NOT ignored: the deployed app needs profile.yaml.

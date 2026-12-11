@@ -1,85 +1,104 @@
-# Legwork
-
-Does the legwork of a job search, so you can make the calls. It watches company job boards and your LinkedIn job alerts, uses Claude to
-score every posting against your profile, and for the good fits prepares a full draft: a tailored
-resume, a cover letter when the form asks for one, and an answer to every question on the form.
-**It never submits anything.** A Chrome extension fills the draft into the real application in
-your own browser, and you read it over and press Submit.
-
-It runs on a small always-on Fly.io machine with a password-protected dashboard you can use from
-your phone.
-
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/pipeline-dark.svg">
-  <img alt="Legwork pipeline: discover, filter, screen titles with Haiku, score fit with Haiku, draft with Sonnet, then you review and submit in Chrome." src="docs/pipeline-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/banner-dark.png">
+  <img alt="Legwork finds the jobs worth your time. It reads every new posting, picks out the few that fit you, and gets the application ready. You send it." src="docs/banner-light.png">
 </picture>
 
-## Why it's built this way
+# Legwork
 
-- **You submit.** Every application goes out from your own browser after you've seen it. Sites'
-  bot checks, emailed security codes, and CAPTCHAs are yours to do; the app never tries to get
-  around them.
-- **Nothing is made up.** Your profile is the only source of facts. Tailoring can only pick,
-  reorder, and rephrase your existing bullets, and every rewritten bullet must cite the bullets it
-  came from. A second pass fact-checks the result, and a code check rejects any number that isn't
-  in the source.
-- **High-stakes answers are double-checked.** Work authorization, sponsorship, salary, contact
-  details, and demographic questions are cross-checked in code against your profile. A conflict
-  stops the draft at **Needs you** instead of guessing.
-- **LinkedIn is never automated.** The app only reads the alert emails LinkedIn sends you, then
-  looks for the same posting on the employer's own hiring system.
-- **One role per company.** The best-scoring role at a company is prepared; the others are held,
-  side by side, so you can swap.
-- **Spend is capped and visible.** A daily cap on new drafts, cheap models for the high-volume
-  steps, and an Impact page with what it cost and the hours it saved you.
+Finding a handful of jobs worth applying to can take hours of scrolling, so Legwork does the
+scrolling. It checks company job boards and LinkedIn alert emails, scores every posting against
+your background, and gets an application ready for the ones that fit. You read it over and send it
+yourself.
+
+It's a Python app on a small Fly.io machine, with a dashboard that works on a phone and a Chrome
+extension that fills in the forms.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dots-dark.png">
+  <img alt="Of 83,243 postings, 74,757 were ruled out by filters, 2,734 were ruled out by title, 3,588 were read in full and weren't a fit, 1,825 were waiting or set aside, and 339 were worth a look." src="docs/dots-light.png">
+</picture>
+
+## Try it with made-up jobs
+
+You don't need an API key or any accounts for this, only Python 3.12.
+
+```bash
+git clone https://github.com/liamcooneyh/legwork && cd legwork
+python3.12 -m venv .venv && .venv/bin/pip install -e '.[dev]'
+.venv/bin/python docs/demo.py        # then open http://localhost:8821
+```
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dashboard-dark.png">
+  <img alt="The Legwork dashboard with sample data: hours saved, the last run, drafts ready to fill, drafts that need an answer, and how many jobs are at each stage." src="docs/dashboard-light.png">
+</picture>
+
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pipeline-dark.png">
+  <img alt="Seven steps: find jobs on company boards and LinkedIn alerts (free), filter by location, age, and title (free), screen the titles that are left (Haiku), score the full posting out of 100 (Haiku), draft the resume, letter, and answers (Sonnet), check every claim against your profile (Sonnet), and then you submit." src="docs/pipeline-light.png">
+</picture>
+
+Most postings get ruled out before Claude ever sees them, which keeps a run cheap. A small model
+does the high-volume reading, and a stronger one gives a second opinion when a score is close.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/score-dark.png">
+  <img alt="How the 100 points are split: 30 for the kind of role you want, 30 for the skills it requires, and 10 each for nice-to-have skills, years of experience, and location, then 5 each for pay and company stage." src="docs/score-light.png">
+</picture>
+
+Every score shows its work: what matched, what didn't, and where in your profile it looked. If it
+missed something you've done, **I've done this** adds it to your profile and scores the job again.
+
+## What it won't do
+
+| It won't | How that's enforced |
+|---|---|
+| **Submit anything** | The extension fills in the form and stops. You read it and press Submit. |
+| **Make things up** | Your profile is the only source. Every resume bullet has to point to the one it came from, a second pass checks the claims, and code rejects any number that isn't yours. |
+| **Put words in your mouth** | Resume bullets stay the way you wrote them. Letters and answers get compared with lines you've said do and don't sound like you, and that step can only cut or simplify. |
+| **Guess on the big questions** | Work authorization, sponsorship, salary, and demographic answers are checked in code. If something doesn't line up, the draft waits for you. |
+| **Get around a CAPTCHA** | Bot checks and emailed codes are yours to do. |
+| **Scrape LinkedIn** | It reads the alert emails LinkedIn already sends you, then finds the same job on the company's own site. |
+| **Apply to ten jobs at one company** | The best fit gets prepared. The rest are held next to it so you can swap. |
 
 ## What's on the dashboard
 
 | Page | What it's for |
 |---|---|
-| **Overview** | Hours saved, the current run with live progress, and what needs you: drafts ready to fill, drafts waiting on a question, LinkedIn-only jobs |
-| **Ready** | Prepared drafts. **Fill in Chrome ↗** opens the form for the extension |
-| **Applications** | Everything you've applied to, with stages that update from your email (confirmations, rejections, interview requests) |
-| **Impact** | Hours saved per day, your measured minutes per application, the funnel from found to interviewing, replies by fit score, how fresh your applications were, and Claude spend |
-| **Jobs** | Every job the app knows about, by stage |
-| **LinkedIn** | Jobs from your alerts that aren't on a supported board; look them up on a budget |
-| **Companies**, **Filters** | What's watched and what's filtered out |
-| **Profile** | Everything the app knows about you, versioned, plus your writing samples and style guide |
+| **Overview** | What needs you now, and how the current run is going |
+| **Ready** | Applications to look over and send, with a filter for startups or remote jobs |
+| **Applications** | Everything you've sent, updated from your email as companies reply |
+| **Impact** | Hours saved, minutes per application, and what it cost |
+| **Jobs**, **LinkedIn** | Everything it's found, including jobs you'd apply to on the company's own site |
+| **Companies**, **Filters** | Which job boards it watches and what it skips |
+| **Profile** | What it knows about you, with every past version |
 
-Each job's page shows the six-part fit score (role family, required and preferred skills,
-level, location, pay) with its history, the tailored resume and cover letter, and every answer.
-**I've done this** next to a gap adds what you actually did to your profile and re-scores the job.
+A job's page also has **Reach a person**, which looks for a founder or hiring manager on public
+pages and drafts a short note to them.
 
-## Run it locally
+## Set it up for yourself
 
-Needs Python 3.12 and an Anthropic API key.
+After the steps above, you'll need an Anthropic API key and Chromium:
 
 ```bash
-git clone <this repo> autoapply && cd autoapply
-python3.12 -m venv .venv && .venv/bin/pip install -e '.[dev]' && .venv/bin/playwright install chromium
-```
-
-```bash
-cp .env.example .env                                 # then add ANTHROPIC_API_KEY and a DASHBOARD_PASSWORD
-cp config.example.yaml config.yaml                   # what you're looking for: titles, locations, preferences
+.venv/bin/playwright install chromium
+cp .env.example .env                                 # add ANTHROPIC_API_KEY and a DASHBOARD_PASSWORD
+cp config.example.yaml config.yaml                   # the jobs you want: titles, locations, preferences
 cp profile/profile.example.yaml profile/profile.yaml # or: .venv/bin/autoapply import-resume your_resume.pdf
+.venv/bin/autoapply serve                            # http://localhost:8080
 ```
 
-Your `.env`, `config.yaml`, `profile/profile.yaml`, and the `data/` folder stay out of git.
+Your `.env`, `config.yaml`, `profile/profile.yaml`, and `data/` all stay out of git.
 
-```bash
-.venv/bin/autoapply serve        # dashboard and scheduler at http://localhost:8080
-```
-
-Other commands:
-
-```bash
-.venv/bin/autoapply discover        # fetch and filter jobs, no Claude calls, no cost
-.venv/bin/autoapply run-once        # one full cycle now
-.venv/bin/autoapply build-boards    # companies.txt → boards.yaml (which boards are watched)
-.venv/bin/autoapply check-boards    # does every watched board resolve?
-.venv/bin/pytest -q -m "not network"
-```
+| Command | What it does |
+|---|---|
+| `autoapply discover` | Finds and filters jobs without calling Claude, so it's free |
+| `autoapply run-once` | Does one full run now |
+| `autoapply build-boards` | Turns `companies.txt` into the list of boards to watch |
+| `autoapply check-boards` | Makes sure every board on the list still works |
+| `pytest -q -m "not network"` | Runs the tests |
 
 ## The Chrome extension
 
@@ -97,7 +116,8 @@ application when you submit.
 It talks to dashboards on `*.fly.dev` and localhost. If you host somewhere else, add your address
 to `host_permissions` in `extension/manifest.json`.
 
-## Deploy to Fly.io
+<details>
+<summary><b>Put it on Fly.io</b></summary>
 
 1. Install flyctl and sign in: `curl -L https://fly.io/install.sh | sh`, then `fly auth login`.
 2. `cp fly.example.toml fly.toml` and pick a unique `app = "..."` name. Then create the app and
@@ -129,7 +149,10 @@ The first run reads a lot of postings, so it's the most expensive one. After tha
 four hours only reads what's new. Before redeploying, wait for a run to finish (the Overview shows
 when one is going): a deploy restarts the machine.
 
-## Optional extras
+</details>
+
+<details>
+<summary><b>Phone notifications, email tracking, and Google Drive copies</b></summary>
 
 - **Phone notifications:** install the ntfy app, subscribe to a long random topic name, and set
   `NOTIFY_URL=https://ntfy.sh/<your-topic>` (Slack and Discord webhooks work too). You hear about
@@ -141,33 +164,38 @@ when one is going): a deploy restarts the machine.
   application with the exact resume, cover letter, and answers you sent, plus nightly database
   backups. It uses Google's `drive.file` permission, so it can only see files it created.
 
-## Costs
+</details>
 
-- **Fly:** about $10–12 a month for a shared-CPU machine with 2 GB of memory and a 1 GB volume.
-- **Claude:** scoring uses Haiku, at well under a cent per posting. A full draft (tailored resume,
-  cover letter, answers) uses Sonnet, at roughly 5–15¢. The daily cap on new drafts is in
-  Settings, and the Impact page shows actual spend.
+## What it costs
 
-## Project layout
+| | |
+|---|---|
+| **Scoring a job** | well under 1¢ |
+| **Preparing an application** | about 10–20¢ |
+| **Fly.io** | about $10–12 a month |
+
+There's a daily cap on new applications, and the Impact page shows what you've spent.
+
+## Where things are
 
 | Path | What |
 |---|---|
-| `autoapply/sources/` | Greenhouse, Lever, and Ashby boards; six other hiring systems for looking up LinkedIn jobs; LinkedIn alert parsing |
-| `autoapply/llm.py` | Every Claude prompt and its guardrails |
-| `autoapply/apply/` | Reading application forms, planning and checking answers |
-| `autoapply/pipeline.py` | The run: discover, filter, screen, score, draft |
-| `autoapply/impact.py` | Time saved and the Impact page numbers |
+| `autoapply/pipeline.py` | The run, from finding jobs to preparing them |
+| `autoapply/llm.py` | Every Claude prompt and the checks around it |
+| `autoapply/voice.py` | Keeping the writing in your own voice |
+| `autoapply/people.py` | Finding someone to contact at a company |
+| `autoapply/sources/` | Job boards and LinkedIn alerts |
+| `autoapply/apply/` | Reading forms and checking the answers |
 | `autoapply/web/` | The dashboard |
 | `extension/` | The Chrome extension |
-| `config.example.yaml`, `profile/profile.example.yaml` | Starting points for your own settings and profile |
+| `docs/` | The demo, and the script that draws these graphics |
 
 ## Known limits
 
-- Drafts can be prepared for Greenhouse, Lever, and Ashby forms. Jobs on other systems (Workday,
-  iCIMS, custom sites) come through LinkedIn alerts as "apply yourself", with a tailored resume
-  and cover letter on request.
-- Questions your profile can't answer truthfully stop at **Needs you**. Answer them on the job's
-  page and tick **Remember** to reuse the answer on future applications.
+- It can prepare applications for Greenhouse, Lever, and Ashby. Jobs on Workday, iCIMS, and other
+  sites show up as ones to apply to yourself, with a resume and letter if you want them.
+- If your profile can't answer a question, the application waits under **Needs you**. Tick
+  **Remember** when you answer and it won't ask again.
 
 ## License
 
