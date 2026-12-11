@@ -38,8 +38,7 @@
 <h1>Impact</h1>
 <div class="im-hero">
   <div class="big">{{ '%.1f' % s.hours }}<small>hours saved</small></div>
-  <p class="muted">Compared with applying by hand at about {{ '%g' % s.settings.manual }} minutes an application (your estimate:
-    change it in Settings), and {{ '%g' % s.settings.screen }} minute{{ '' if s.settings.screen == 1 else 's' }} to read each posting you didn't apply to.
+  <p class="muted">Compared with applying by hand at about {{ '%g' % s.settings.manual }} minutes an application (an estimate you can change in Settings), and {{ '%g' % s.settings.screen }} minute{{ '' if s.settings.screen == 1 else 's' }} to read each posting you didn't apply to.
     {{ '%.1f' % s.week_hours }} hours in the last 7 days.</p>
 </div>
 

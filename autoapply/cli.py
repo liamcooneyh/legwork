@@ -142,7 +142,7 @@ def cmd_screen_check(args) -> None:
              for i, (t, co, loc) in enumerate([
                  ("Operations Lead", "Example Co", "Chicago, IL (Hybrid)"),
                  ("Data Analyst", "Example Co", "Chicago, IL"),
-                 *[(t, "Example Co", "New York, NY") for t in args.title or []]])]
+                 *[(t, "Example Co", "Chicago, IL") for t in args.title or []]])]
     good_ids = {g["id"] for g in good}
     eligible = [r for r in pool if r["id"] not in good_ids and not prefilter(r, p.cfg.search)]
     random.seed(7)

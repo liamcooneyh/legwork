@@ -315,14 +315,13 @@ def _numbers(text: str) -> set[str]:
 
 # Shared by resumes, cover letters and written answers.
 TOOL_NAMING = (
-    "Naming tools: describe the candidate's own work with the real tool and vendor names (Salesforce, "
-    "Power BI, Snowflake...). Specific names are credible and match keyword screens; vague "
+    "Naming tools: describe the candidate's own work with the real tool and vendor names (Salesforce, Power BI, "
+    "Snowflake...). Specific names are credible and match keyword screens; vague "
     "stand-ins (\"an integration platform\", \"the CRM\", \"a business platform\") read as evasive, so never use "
     "them in place of a real name. Lead with the tools the posting itself names, and don't make a vendor the "
     "posting never mentions the headline of a summary or opening sentence (some teams dislike particular "
     "vendors). Never add a tool the profile doesn't show."
 )
-# Keep AI in proportion to the job.
 AI_EMPHASIS = (
     "AI emphasis: unless the posting is for AI, LLM, or automation work, mention AI at most once in the summary "
     "(or not at all), include at most one AI-focused bullet per role, and never make it a role's first bullet. "
@@ -489,8 +488,8 @@ class LLM:
             "with no years stated asks about 5 years. Count years in the posting's own function "
             "(\"5+ years in solutions engineering\" means years doing solutions engineering), not total career; years in "
             "a different function count about half.\n"
-            "- location (0-10): 10 for a place or remote setup the preferences ask for; 0 when it requires "
-            "working somewhere else.\n"
+            "- location (0-10): 10 for a place or remote setup the preferences ask for, with any office days; 0 when it "
+            "requires working somewhere else.\n"
             f"- pay (0-5): 5 when the posted range overlaps {self.profile.preferences.desired_salary or 'the target in the preferences'} "
             "OR no pay is posted (missing pay is neutral, "
             "never a gap); 3 a little below; 0 far below.\n"
@@ -846,8 +845,8 @@ class LLM:
                 "metrics, frequencies (\"daily\"), results, titles, employers, or domains he hasn't shown, and a past "
                 "employer described in the present tense. " + self._tense() + "Don't flag: past tense for a past "
                 "role (that is correct); opinions, views about the role or the work, preferences, or enthusiasm that "
-                "don't assert a past fact; fair summaries or paraphrases of what the profile shows (\"removed half of "
-                "manual entry\" for \"cut manual data entry in half\", \"acted as administrator\", a list of the "
+                "don't assert a past fact; fair summaries or paraphrases of what the profile shows (\"cut reporting "
+                "time in half\" for \"reduced reporting time by half\", \"acted as administrator\", a list of the "
                 "teams he worked with across roles); ordinary figures of speech; anything left out; statements about "
                 "the company taken from the job posting. Flag a statement only if a careful reader would come away "
                 "believing something false about him; if your reasoning ends with it being supported or roughly "
