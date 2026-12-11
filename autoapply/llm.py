@@ -618,10 +618,12 @@ class LLM:
             d = drafted_projects.get(pr.id)
             if d is not None and not d.include and not pr.featured:
                 continue
-            projects.append(ResumeProject(
-                id=pr.id, name=pr.name, url=pr.url, dates=pr.dates,
-                bullets=clean(d.bullets if d else [], pr.id, pr.bullet_ids()),
-            ))
+            kept = clean(d.bullets if d else [], pr.id, pr.bullet_ids())
+            if pr.bullets and not any(f"{pr.id}.0" in b.source_ids for b in kept):
+                # A project's first bullet says what it is; without it the others make no sense.
+                kept = [ResumeBullet(text=pr.bullets[0], source_ids=[f"{pr.id}.0"])] + kept[:1]
+            kept.sort(key=lambda b: f"{pr.id}.0" not in b.source_ids)
+            projects.append(ResumeProject(id=pr.id, name=pr.name, url=pr.url, dates=pr.dates, bullets=kept))
 
         # The skills section is the profile's, as written: regrouping it per job made it a keyword list.
         skills = [TailoredSkillGroup(name=g.name, items=list(g.items)) for g in p.skills]
