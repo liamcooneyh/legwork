@@ -821,7 +821,7 @@ class Pipeline:
                 artifacts["resume"] = pdf.name
                 (out_dir / "resume.json").write_text(resume.model_dump_json(indent=1))
                 if self.llm is not None:
-                    text = self.llm.cover_letter(job)
+                    text = self.llm.cover_letter(job, recent_letters(job["id"]))
                     if text:
                         (out_dir / "cover_letter.txt").write_text(text)
                         artifacts["cover_letter"] = render_cover_letter(
@@ -854,7 +854,7 @@ class Pipeline:
                 return None
             prep_step(job["id"], "cover")
             try:
-                text = self.llm.cover_letter(job)
+                text = self.llm.cover_letter(job, recent_letters(job["id"]))
             except LLMError as e:
                 artifacts["cover_letter_error"] = str(e)
                 return None
@@ -923,6 +923,21 @@ class Pipeline:
                 notify.cycle_summary(stats, error)
             except Exception as e:
                 self.log(f"notification failed: {e}")
+
+
+def recent_letters(job_id: str, limit: int = 12) -> list[str]:
+    """Cover letters lately written for other jobs, so a new one doesn't repeat their phrasing."""
+    with db.connect() as c:
+        rows = c.execute("SELECT job_id, artifacts_json FROM applications WHERE job_id != ? AND artifacts_json LIKE "
+                         "'%cover_letter%' ORDER BY id DESC LIMIT 60", (job_id,)).fetchall()
+    letters: dict[str, str] = {}
+    for r in rows:
+        path = env.artifacts_dir / (json.loads(r["artifacts_json"] or "{}").get("dir") or "_none_") / "cover_letter.txt"
+        if r["job_id"] not in letters and path.is_file():
+            letters[r["job_id"]] = path.read_text()
+        if len(letters) >= limit:
+            break
+    return list(letters.values())
 
 
 def copy_to_drive(job: dict, files_dir: Path, artifacts: dict, answers: list[dict], log=print) -> None:

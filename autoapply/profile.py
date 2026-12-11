@@ -151,6 +151,9 @@ class Profile(BaseModel):
     standard_answers: list[StandardAnswer] = Field(default_factory=list)
     writing_style: str = ""   # how the candidate writes; edited on the Profile page
     writing_samples: list[WritingSample] = Field(default_factory=list)
+    voice_good: list[str] = Field(default_factory=list)    # lines the candidate said sound like them
+    voice_bad: list[str] = Field(default_factory=list)     # lines they rejected
+    never_say: list[str] = Field(default_factory=list)     # words and phrases to keep out of everything
 
     def all_bullets(self) -> dict[str, str]:
         out: dict[str, str] = {}
@@ -167,8 +170,8 @@ class Profile(BaseModel):
         """The profile as Claude sees it, with bullet ids made explicit."""
         data = self.model_dump()
         # Voice material goes only to writing tasks (see LLM._voice), not into every call's facts.
-        data.pop("writing_style", None)
-        data.pop("writing_samples", None)
+        for key in ("writing_style", "writing_samples", "voice_good", "voice_bad", "never_say"):
+            data.pop(key, None)
         for exp, raw in zip(self.experience, data["experience"]):
             raw["bullets"] = [{"id": bid, "text": text} for bid, text in exp.bullet_ids()]
         for proj, raw in zip(self.projects, data["projects"]):

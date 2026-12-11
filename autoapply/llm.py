@@ -22,6 +22,7 @@ from typing import Literal, TypeVar
 import anthropic
 from pydantic import BaseModel, ConfigDict, Field
 
+from . import voice
 from .profile import EarlierTitle, Profile
 
 T = TypeVar("T", bound=BaseModel)
@@ -162,6 +163,16 @@ class FactCheck(Strict):
 
 class CoverLetterOut(Strict):
     body: str
+
+
+class VoiceFix(Strict):
+    item_id: str
+    problem: str
+    text: str       # the whole item, with the AI-sounding parts cut or said more plainly
+
+
+class VoiceCheck(Strict):
+    fixes: list[VoiceFix]
 
 
 class FormIssue(Strict):
@@ -317,6 +328,12 @@ AI_EMPHASIS = (
     "(or not at all), include at most one AI-focused bullet per role, and never make it a role's first bullet. "
     "Lead each role with the bullets that show the posting's core function.")
 
+PLAIN = (
+    "Plain voice: write it the way the candidate would say it out loud to a coworker he respects, and keep the one "
+    "detail that could only be about him: generic is as bad as overdone. Say what he does, not proof that he did it: no exact counts (\"about 80 a day\" is fine, \"12,345 rows\" is not), no inventory of "
+    "everything inside a thing, no story where he rescues a mess or an employer looks bad, and no colon followed by "
+    "a list that crams the whole story into one sentence. ")
+
 SYSTEM_BASE = """You are the writing engine of a personal job-application assistant working on behalf of {name}.
 
 The candidate profile below is the ONLY source of truth about the candidate. Hard rules for everything you write:
@@ -329,6 +346,10 @@ The candidate profile below is the ONLY source of truth about the candidate. Har
 <candidate_profile>
 {profile}
 </candidate_profile>"""
+
+
+# Words that say he only did part of something.
+PARTIAL = re.compile(r"\b(?:help(?:ed|s)?|assist(?:ed|s)?|support(?:ed|s)?|contribut(?:ed|es)?)\b", re.I)
 
 
 def _added_words(before: str, after: str) -> int:
@@ -512,11 +533,10 @@ class LLM:
             "- experience: include EVERY role in the profile that is on the resume (on_resume true), by id, in the same order. For each role pick "
             "the most relevant 1-5 bullets. Each output bullet must cite the profile bullet id(s) it is "
             "based on in source_ids (ids look like 'acme.0'), using only ids from that same role. "
-            "For the most relevant bullets, reword them to lead with what this posting cares about and to use "
-            "the posting's own terms where those terms truthfully describe the same work (e.g. 'CRM' vs "
-            "'Salesforce' only if accurate). Tighten wordy bullets. You may merge two bullets, except a bullet that "
-            "describes a partial contribution ('helped build', 'supported') or a demo: keep those on their own with "
-            "that wording intact, so a shared or demo project never reads as his own production work. Never write "
+            "The candidate wrote these bullets to sound like himself, so copy each one word for word. Change a bullet "
+            "only to use the posting's own term for exactly the same thing. Never merge bullets or add to one, and keep "
+            "'helped build', 'supported', and 'demo' wording intact, so a shared or demo project never reads as his own "
+            "production work. " + PLAIN + "Never write "
             "in the first person ('I', 'my') in a bullet. Every claim, "
             "number, tool, and scope in the text must appear in the cited bullets; when in doubt, keep the "
             "original wording. Write the current role's ongoing work in the present tense, but keep a current-role "
@@ -545,6 +565,7 @@ class LLM:
         )
         draft = self._call(task, content, TailoredResumeOut, effort="high")
         resume = self._validate_tailoring(draft)
+        self._plain_bullets(resume)
         self._fact_check_resume(resume)
         return resume
 
@@ -664,12 +685,67 @@ class LLM:
                     b.reverted = True
                     resume.notes.append(f"reverted {issue.item_id}: {issue.problem}")
 
+    # -------------------------------------------------------------- the candidate's voice
+
+    def plain_voice(self, items: dict[str, str], used: list[str] | tuple = (),
+                    questions: dict[str, str] | None = None) -> dict[str, str]:
+        """The voice check: {item id: plainer text} for items the candidate wouldn't write. It only cuts and
+        simplifies; asked to "sound human", a model adds jokes and flourishes instead."""
+        p = self.profile
+        if not items or not (p.writing_style.strip() or p.voice_good or p.voice_bad):
+            return {}
+        task = (
+            "Task: the texts below go to employers in the candidate's name. Find anything he "
+            "wouldn't write himself, and cut it or say it more plainly.\n"
+            "- Test each sentence: would he say this out loud to a coworker he respects? Compare it with the lines he "
+            "approved and the lines he rejected.\n"
+            "- Typical problems: punchlines and aphorisms, set-up-then-contrast sentences, a sentence that explains what "
+            "the paragraph showed, quoting or describing the job posting, a list of tools, exact counts, an inventory of "
+            "everything inside a thing, making himself the hero of someone else's mess, and phrases he reuses.\n"
+            "- Keep the concrete detail that makes a sentence his (a before and after, a rounded number, "
+            "what a tool was for). If a fix would leave something anyone could say about any job, leave it alone.\n"
+            "- Only cut or simplify. Never add a fact, a joke, a flourish, or enthusiasm, and never try to sound casual. "
+            "Keep it polished enough for an application, and keep every sentence that is already plain exactly as it is.\n"
+            "- Never change who did what: 'I built' stays 'I built', and 'helped build', 'supported', and 'demo' stay "
+            "where they already are. An answer must still answer every part of its question.\n"
+            "- Use the Oxford comma, and no em dashes.\n"
+            "Return a fix only for items that need one, with the whole item's new text. An empty list is a good result."
+        )
+        blocks = []
+        for key, text in items.items():
+            found = voice.tells(text, p.never_say)
+            asked = f"<question>{questions[key]}</question>\n" if questions and key in questions else ""
+            blocks.append(f"<item id={json.dumps(key)}>\n{asked}{text}\n</item>"
+                          + (f"\n<certain_problems>\n- " + "\n- ".join(found) + "\n</certain_problems>" if found else ""))
+        content = self._voice() + "\n\n" + "\n\n".join(blocks)
+        if used:
+            content += ("\n\n<already_used_in_other_applications>\nPlain facts may repeat; say anything that's a turn of "
+                        "phrase differently or cut it.\n- " + "\n- ".join(used[:10]) + "\n</already_used_in_other_applications>")
+        out = {}
+        for fix in self._call(task, content, VoiceCheck, effort="medium", with_profile=False).fixes:
+            text, before = fix.text.strip(), items.get(fix.item_id, "")
+            # A simplification is never longer, brings in no numbers, and doesn't turn "built" into "helped build".
+            if (before and text and len(text.split()) <= len(before.split()) + 3 and _numbers(text) <= _numbers(before)
+                    and len(PARTIAL.findall(text)) <= len(PARTIAL.findall(before))):
+                out[fix.item_id] = text
+        return out
+
+    def _plain_bullets(self, resume: TailoredResume) -> None:
+        """A reworded resume bullet that doesn't sound like the candidate goes back to the candidate's own wording."""
+        bullets = self.profile.all_bullets()
+        reworded = {f"{s.id}#{n}": b for s in (*resume.experience, *resume.projects) for n, b in enumerate(s.bullets)
+                    if not b.reverted and b.text != bullets[b.source_ids[0]]}
+        for key in self.plain_voice({k: b.text for k, b in reworded.items()}):
+            b = reworded[key]
+            b.text, b.source_ids, b.reverted = bullets[b.source_ids[0]], b.source_ids[:1], True
+            resume.notes.append(f"{key} didn't sound like you; used your wording")
+
     # -------------------------------------------------------------- cover letter
 
     def _voice(self) -> str:
         """The candidate's own voice (style guide + samples), appended to writing tasks."""
         p = self.profile
-        if not p.writing_style.strip() and not p.writing_samples:
+        if not (p.writing_style.strip() or p.writing_samples or p.voice_good or p.voice_bad):
             return ""
         parts = ["\n\n<writing_voice>\nWrite the way the candidate writes, as described and shown below. The samples "
                  "show HOW they write (tone, rhythm, openings, structure, sign-off). They are older, so never take "
@@ -680,6 +756,13 @@ class LLM:
             parts.append(f"<style_guide>\n{p.writing_style.strip()}\n</style_guide>")
         for s in p.writing_samples[:3]:
             parts.append(f"<sample title={json.dumps(s.title)}>\n{s.text.strip()[:5000]}\n</sample>")
+        if p.voice_good:
+            parts.append("<sounds_like_him>\nMatch how these read, but never reuse their wording.\n- "
+                         + "\n- ".join(p.voice_good) + "\n</sounds_like_him>")
+        if p.voice_bad:
+            parts.append("<does_not_sound_like_him>\n- " + "\n- ".join(p.voice_bad) + "\n</does_not_sound_like_him>")
+        if p.never_say:
+            parts.append("Never use: " + ", ".join(json.dumps(w) for w in p.never_say))
         return "\n".join(parts) + "\n</writing_voice>"
 
     def review_filled_form(self, job: dict, images: list[bytes], intended: list[dict]) -> list[FormIssue]:
@@ -729,17 +812,18 @@ class LLM:
                 f"{listed} {'are' if len(past) != 1 else 'is'} past: describe that work in the past tense, "
                 "even where the profile's bullets use the present. ")
 
-    def cover_letter(self, job: dict) -> str | None:
-        """A grounded cover letter, or None if what the fact-check still flags after two fixes can't simply be cut."""
+    def cover_letter(self, job: dict, others: list[str] | tuple = ()) -> str | None:
+        """A grounded cover letter, or None if what the fact-check still flags after two fixes can't simply be cut.
+        `others` are letters already written, so the same phrases don't turn up in every application."""
         task = (
-            "Task: write a cover letter for the job below. 250-350 words, 3-4 paragraphs, first person. "
+            "Task: write a cover letter for the job below. 150-220 words, 3 short paragraphs, first person. "
             + self.AS_CANDIDATE + self._tense() +
             "Every statement about the candidate's past work must come from something specific in the profile. "
             "Views about the role or the work are fine, but don't present a habit, practice, frequency, or kind of "
             "experience as fact unless the profile says it. " +
-            "Open with the specific role and one concrete reason the candidate fits. Connect 2-3 real "
-            "experiences from the profile to the posting's needs. Mention something specific about the "
-            "company only if it is stated in the posting. " + TOOL_NAMING + " " + AI_EMPHASIS.replace("summary", "letter").replace(
+            "Open with the role and one concrete, true reason he fits. Then say plainly what he's done that matters most "
+            "for this job: one or two things, not a tour of the resume. Use the posting only to pick them; never quote it, "
+            "describe the company to itself, or explain how his experience matches. No list of tools. " + PLAIN + TOOL_NAMING + " " + AI_EMPHASIS.replace("summary", "letter").replace(
                 ", include at most one AI-focused bullet per role, and never make it a role's first bullet", "") + " Greeting and sign-off: follow the candidate's style "
             "guide if it gives them; otherwise 'Dear {Company} Hiring Team,' and 'Thanks,' followed by the "
             "candidate's full name."
@@ -749,6 +833,8 @@ class LLM:
             f"{(job.get('description') or '')[:30000]}\n</job_posting>" + self._voice()
         )
         letter = self._call(task, content, CoverLetterOut, effort="medium").body.strip()
+        used = voice.repeated(letter, others) + voice.repeated(letter, self.profile.voice_good, at_least=1)
+        letter = self.plain_voice({"letter": letter}, used).get("letter", letter)
         # Check, then fix exactly what the check flags (a fresh draft tends to trade one problem for another).
         # The second fix only removes, so it can't bring in anything new.
         for attempt in range(3):
@@ -769,7 +855,7 @@ class LLM:
                 FactCheck, effort="medium",
             )
             if not check.issues:
-                return self._without_disclaimers(letter)
+                return self._finished(letter)
             problems = "\n".join(f"- {i.problem}" for i in check.issues)
             how = ("rephrase or remove those statements and change nothing else" if attempt == 0 else
                    "remove those statements (adjust only the words around them so the sentences still read well) "
@@ -782,7 +868,7 @@ class LLM:
             ).body.strip()
             if attempt == 2:
                 # The last fix only deletes what's still flagged; keep it only if it really added nothing.
-                return self._without_disclaimers(revised) if _added_words(letter, revised) <= 12 else None
+                return self._finished(revised) if _added_words(letter, revised) <= 12 else None
             letter = revised
         return None
 
@@ -819,12 +905,12 @@ class LLM:
             "- to_name: if people are listed under people_found, pick the single best one to contact about this role "
             "(at a small or early-stage company usually a founder; otherwise whoever the role reports to or leads that "
             "team) and write the note and message to them, greeting them by first name. Use the name exactly as "
-            "listed. Leave it empty if no one is listed or no one fits, and then skip the greeting entirely and start with \"I just applied\" (never a bare \"Hi,\").\n"
+            "listed. Leave it empty if no one is listed or no one fits, and then skip the greeting entirely and start with \"I applied\" (never a bare \"Hi,\").\n"
             "- contact_titles: who to look for, best first. At a small or early-stage company that's usually a founder "
             "(CEO or CTO) or the person the role reports to; at a larger one, the likely hiring manager's title (use the "
             "posting's own words, e.g. who the role reports to). Two or three titles.\n"
             "- why_them: one line on why that person.\n"
-            "- linkedin_note: one or two short sentences, under 200 characters. Say he just applied for the role and one "
+            "- linkedin_note: one or two short sentences, under 200 characters. Say he applied for the role and one "
             "plain, specific thing he's built that's relevant, then a low-key close like \"Would love to connect.\"\n"
             "- message: three to five short sentences, 50 to 80 words, for after they connect or by email. Say he applied, "
             "one or two specific things he's actually done that are relevant (each in its own short sentence, with the "
@@ -855,6 +941,8 @@ class LLM:
         match = [p["name"] for p in (people or []) if wanted and (p["name"].lower() == wanted
                  or p["name"].lower().split()[0] == wanted.split()[0])]
         out.to_name = match[0] if len(match) == 1 else ""
+        for field, text in self.plain_voice({f: getattr(out, f) for f in ("linkedin_note", "message")}).items():
+            setattr(out, field, text)
         for field in ("linkedin_note", "message"):
             text = getattr(out, field)
             check = self._call(
@@ -871,9 +959,13 @@ class LLM:
                     "statements listed (adjust only the words around them so it still reads well) and add nothing.",
                     f"<note>\n{text}\n</note>\n\n<problems>\n{problems}\n</problems>", CoverLetterOut, effort="medium").body.strip()
                 setattr(out, field, fixed if _added_words(text, fixed) <= 12 else "")
+            setattr(out, field, voice.tidy(getattr(out, field)))
         if len(out.linkedin_note) > 300:
             out.linkedin_note = out.linkedin_note[:297].rsplit(" ", 1)[0] + "…"
         return out
+
+    def _finished(self, letter: str) -> str:
+        return voice.drop_tells(voice.tidy(self._without_disclaimers(letter)), self.profile.never_say)
 
     def _without_disclaimers(self, letter: str) -> str:
         """A cover letter that talks about what it can't claim gets one rewrite; any such sentence that
@@ -954,7 +1046,31 @@ class LLM:
         )
         if any(f["type"] in ("textarea", "text") and len(f.get("label", "")) > 25 for f in fields):
             content += self._voice()  # open questions get the candidate's own voice
-        return self._call(task, content, FieldAnswers, effort="medium").answers
+        answers = self._call(task, content, FieldAnswers, effort="medium").answers
+        prose = {a.key: a for a in answers if a.source == "written" and len(a.values) == 1 and len(a.values[0].split()) > 8}
+        labels = {f.get("key"): f.get("label", "") for f in fields}
+        plainer = self.plain_voice({k: a.values[0] for k, a in prose.items()}, questions=labels)
+        for key, a in prose.items():
+            a.values = [voice.tidy(plainer.get(key, a.values[0]))]
+        self._fact_check_answers(prose)
+        return answers
+
+    def _fact_check_answers(self, prose: dict[str, FieldAnswer]) -> None:
+        """Cut anything in a written answer that the profile doesn't support."""
+        if not prose:
+            return
+        check = self._call(
+            "Task: fact-check these job-application answers against the candidate profile. Flag only concrete claims "
+            "about the candidate that the profile doesn't support: experience, projects, tools, numbers, titles, results, "
+            "and who uses something or how often (\"daily\"). Opinions, preferences, and fair paraphrases are fine, and so "
+            "is leaving things out. If you decide something is supported, don't list it. For each problem give `fix`: the "
+            "whole answer with only the unsupported parts removed, or \"\" if it can't be saved. An empty list is a good "
+            "result.",
+            "\n\n".join(f"[{k}]\n{a.values[0]}" for k, a in prose.items()), FactCheck, effort="medium")
+        for issue in check.issues:
+            a, fix = prose.get(issue.item_id.strip("[]")), issue.fix.strip()
+            if a and fix and _added_words(a.values[0], fix) <= 12 and _numbers(fix) <= _numbers(a.values[0]):
+                a.values = [fix]
 
     # -------------------------------------------------------------- profile additions
 
@@ -967,7 +1083,7 @@ class LLM:
             "Task: the candidate is correcting a gap a job-fit check found. Turn their own statement into ONE "
             "addition to their profile:\n"
             "- bullet: if it describes work at a specific job or project. Choose role_id from the list. Write a "
-            "concise resume bullet (present tense for a current role, past tense otherwise).\n"
+            "concise resume bullet (present tense for a current role, past tense otherwise). " + PLAIN + "\n"
             "- skill: if it is only a tool, technology, or method name. Pick the closest existing skill_group or a "
             "short new one.\n"
             "- fact: anything else true and useful (context, scope, working style).\n"
