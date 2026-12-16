@@ -334,7 +334,7 @@ class Pipeline:
                 progress.tick(current=board)
                 try:
                     rows, live_ids = future.result()
-                except (httpx.HTTPError, ValueError) as e:
+                except Exception as e:   # one odd board must never stop the whole search
                     stats["board_errors"].append(f"{ats}:{board} ({e.__class__.__name__})")
                     continue
                 stats["boards"] += 1

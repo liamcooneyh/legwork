@@ -17,7 +17,7 @@ def fetch(board: str, content: bool = False) -> list[Job]:
         data = resp.json()
     jobs = []
     for raw in data.get("jobs", []):
-        location = (raw.get("location") or {}).get("name", "")
+        location = (raw.get("location") or {}).get("name") or ""
         description = html_to_text(html.unescape(raw.get("content") or ""))
         # The hosted board URL always carries the application form, even when the company
         # links to its own careers site.
