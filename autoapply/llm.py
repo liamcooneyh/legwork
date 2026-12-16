@@ -60,6 +60,7 @@ class Requirement(Strict):
     status: Literal["met", "partly", "not_met"]
     evidence: str   # where the profile shows it, or why not
     hard: bool      # a specific tool, certification, industry/domain, or infra skill (screeners filter on these)
+    topic: str = "" # 1-4 words naming the skill, shared across postings ("dbt", "Salesforce CPQ", "B2B SaaS")
 
 
 class FitBreakdown(Strict):
@@ -196,6 +197,19 @@ class LinkedInTriage(Strict):
 
 class TitleScreen(Strict):
     keep: list[int]     # ids of the postings worth a full look
+
+
+class TopicLabel(Strict):
+    i: int
+    topic: str
+
+
+class TopicLabels(Strict):
+    labels: list[TopicLabel]
+
+
+class BetterBullet(Strict):
+    text: str
 
 
 class ProfileAddition(Strict):
@@ -473,7 +487,9 @@ class LLM:
             "have / bonus / plus), status met / partly / not_met judged ONLY from the candidate profile, and a short "
             "evidence note (which role or project shows it, or why not). Count close equivalents as partly met (e.g. "
             "GitHub Actions or Workato orchestration vs. Airflow; client-facing technical consulting vs. a formal "
-            "pre-sales title; Snowflake vs. BigQuery). Years of experience is judged in experience_level, not here.\n"
+            "pre-sales title; Snowflake vs. BigQuery). Years of experience is judged in experience_level, not here. "
+            "Give each a topic: 1-4 lowercase words naming the skill or experience, worded the same way across postings "
+            "(\"dbt\", \"salesforce cpq\", \"b2b saas\", \"people management\").\n"
             "  hard = true for requirements that name a specific tool or platform (Xactly, SAP, Gong), a certification, "
             "an industry or domain (banking, healthcare payers), or a security/infra skill (SSO/SAML, networking). "
             "A hard requirement the profile doesn't show is not_met, not partly: partly is only for a "
@@ -1096,6 +1112,28 @@ class LLM:
             "roles": roles, "existing_skill_groups": [g.name for g in p.skills],
         }, indent=1)
         return self._call(task, content, ProfileAddition, effort="low", max_tokens=4000, with_profile=False)
+
+    def label_topics(self, texts: list[str]) -> list[str]:
+        """A short shared label for each job requirement, so the same skill counts as one gap."""
+        task = ("Task: give each job requirement below a topic: 1-4 lowercase words naming the skill or experience it "
+                "asks for, worded the same way whenever two requirements ask for the same thing (\"dbt\", \"salesforce "
+                "cpq\", \"b2b saas\", \"people management\", \"sql\"). Return one label per id.")
+        content = "\n".join(f"{i} | {t[:200]}" for i, t in enumerate(texts))
+        out = self._call(task, content, TopicLabels, effort="low", max_tokens=8000, model=self.scoring_model,
+                         with_profile=False)
+        got = {x.i: " ".join(x.topic.lower().split())[:80] for x in out.labels if 0 <= x.i < len(texts)}
+        return [got.get(i, "") for i in range(len(texts))]
+
+    def add_result(self, bullet: str, result: str) -> str:
+        """The bullet with the result the candidate gave added, in his wording style, nothing else changed."""
+        task = ("Task: add the result below to this resume bullet. Keep the bullet's wording, tense, and voice; add only "
+                "what the candidate said, rounded the way he said it, in a few words at the end or where it reads "
+                "naturally. Keep it under about 35 words. Never add a claim, number, or tool he didn't give. " + PLAIN)
+        text = self._call(task, f"<bullet>\n{bullet}\n</bullet>\n<result>\n{result}\n</result>", BetterBullet,
+                          effort="low", max_tokens=1000, with_profile=False).text.strip()
+        if not text or not _numbers(text) <= _numbers(bullet + " " + result):
+            raise LLMError("The rewrite added something you didn't say; write it yourself below.")
+        return voice.tidy(text)
 
     # -------------------------------------------------------------- original posting search
 

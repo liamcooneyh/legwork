@@ -174,6 +174,7 @@ def start_cycle_in_background() -> bool:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     db.init()
+    db.backfill_requirements()   # once, for jobs scored before the requirements table existed
     recovered = db.recover_interrupted()
     if any(recovered.values()):
         print(f"recovered after restart: {recovered}")
@@ -1086,3 +1087,6 @@ def restore_company(board: str = Form(...)):
 from .profile_pages import router as profile_router  # noqa: E402
 
 app.include_router(profile_router)
+from .coach_pages import router as coach_router  # noqa: E402
+
+app.include_router(coach_router)

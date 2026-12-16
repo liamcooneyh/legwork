@@ -23,18 +23,21 @@ def _redirect(msg: str, to: str = "/profile") -> RedirectResponse:
     return RedirectResponse(f"{to}{'&' if '?' in to else '?'}msg={quote(msg)}", status_code=303)
 
 
-def _bullets(form, prefix: str = "bullet_") -> list[str]:
-    out = []
+def _bullets(form, prefix: str = "bullet_") -> tuple[list[str], list[int]]:
+    """The bullets as edited, with each one's id kept; a new bullet gets its id when the profile is saved."""
+    texts, keys = [], []
     i = 0
     while f"{prefix}{i}" in form:
         text = str(form[f"{prefix}{i}"]).strip()
         if text and not form.get(f"remove_{i}"):
-            out.append(text)
+            texts.append(text)
+            if str(form.get(f"key_{i}", "")).isdigit():
+                keys.append(int(form[f"key_{i}"]))
         i += 1
     new = str(form.get("new_bullet", "")).strip()
     if new:
-        out.append(new)
-    return out
+        texts.append(new)
+    return texts, keys if len(keys) >= len(texts) - (1 if new else 0) else []
 
 
 @router.get("/profile", response_class=HTMLResponse)
@@ -65,7 +68,7 @@ async def save_section(section: str, request: Request):
         for f in fields:
             if f in form:
                 item[f] = str(form[f]).strip()
-        item["bullets"] = _bullets(form)
+        item["bullets"], item["bullet_keys"] = _bullets(form)
         note = f"Edited {item.get('company') or item.get('name')}"
     elif kind == "skills":
         groups = []

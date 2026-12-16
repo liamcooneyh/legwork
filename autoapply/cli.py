@@ -474,6 +474,12 @@ def cmd_helper(args) -> None:
         helper.run(log=lambda m: print(f"{time.strftime('%H:%M:%S')} {m}", flush=True))
 
 
+def cmd_mcp(args) -> None:
+    from . import mcp_server
+
+    mcp_server.serve()
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="autoapply", description="Automatic job applications from company ATS boards.")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -563,6 +569,9 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--client-id", help="OAuth client ID (asked for if omitted)")
     p.add_argument("--port", type=int, default=0, help="local port for Google's redirect (default: any free port)")
     p.set_defaults(fn=cmd_google_auth)
+
+    p = sub.add_parser("mcp", help="MCP server for working on your profile from a Claude chat (stdin/stdout)")
+    p.set_defaults(fn=cmd_mcp)
 
     args = parser.parse_args(argv)
     from .settings import load_dotenv

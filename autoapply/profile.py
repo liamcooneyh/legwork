@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from .settings import env
 
@@ -75,7 +75,31 @@ class EarlierTitle(BaseModel):
     end: str
 
 
-class Experience(BaseModel):
+class HasBullets(BaseModel):
+    """Bullets with ids that never change: "acme.3" stays the same bullet after others are added,
+    edited, or removed, so drafts, gaps, and history can point at it. A removed bullet's number is
+    never reused."""
+    id: str
+    bullets: list[str] = Field(default_factory=list)
+    bullet_keys: list[int] = Field(default_factory=list)
+    next_key: int = 0
+
+    @model_validator(mode="after")
+    def _keys(self):
+        keys = list(self.bullet_keys[: len(self.bullets)])
+        if len(set(keys)) != len(keys):
+            keys = []                                   # damaged by hand: renumber from scratch
+        start = max([self.next_key, *[k + 1 for k in keys]])
+        keys += range(start, start + len(self.bullets) - len(keys))
+        self.bullet_keys = keys
+        self.next_key = max([self.next_key, *[k + 1 for k in keys]])
+        return self
+
+    def bullet_ids(self) -> list[tuple[str, str]]:
+        return [(f"{self.id}.{k}", text) for k, text in zip(self.bullet_keys, self.bullets)]
+
+
+class Experience(HasBullets):
     id: str
     company: str
     title: str
@@ -87,10 +111,6 @@ class Experience(BaseModel):
     note: str = ""          # a short fact under the role, e.g. "Role eliminated in a company-wide layoff"
     on_resume: bool = True  # False keeps it out of resumes (still a fact for form answers)
     lead_bullet: int | None = None   # this bullet always leads the role on a resume (index into bullets)
-    bullets: list[str] = Field(default_factory=list)
-
-    def bullet_ids(self) -> list[tuple[str, str]]:
-        return [(f"{self.id}.{i}", text) for i, text in enumerate(self.bullets)]
 
     @property
     def title_start(self) -> str:
@@ -113,16 +133,12 @@ class SkillGroup(BaseModel):
     items: list[str]
 
 
-class Project(BaseModel):
+class Project(HasBullets):
     id: str
     name: str
     url: str = ""
     dates: str = ""
     featured: bool = False      # always on the resume (tailoring picks its bullets but can't drop it)
-    bullets: list[str] = Field(default_factory=list)
-
-    def bullet_ids(self) -> list[tuple[str, str]]:
-        return [(f"{self.id}.{i}", text) for i, text in enumerate(self.bullets)]
 
 
 class StandardAnswer(BaseModel):

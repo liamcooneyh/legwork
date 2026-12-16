@@ -41,7 +41,7 @@ Version {{ version.id if version else 1 }}{% if version %} · saved {{ (version.
   </div>
   <label class="small">Bullets: everything true you've done here. Tailoring picks the best few per job, so more is better.</label>
   {% for b in e.bullets %}
-  <div class="bul"><textarea name="bullet_{{ loop.index0 }}" rows="2">{{ b }}</textarea>
+  <div class="bul"><input type="hidden" name="key_{{ loop.index0 }}" value="{{ e.bullet_keys[loop.index0] }}"><textarea name="bullet_{{ loop.index0 }}" rows="2">{{ b }}</textarea>
     <label class="muted" style="font-size:12px;white-space:nowrap"><input type="checkbox" name="remove_{{ loop.index0 }}" value="1"> remove</label></div>
   {% endfor %}
   <label class="small">Add a bullet</label>
@@ -59,7 +59,7 @@ Version {{ version.id if version else 1 }}{% if version %} · saved {{ (version.
     <div><label class="small">Dates</label><input type="text" name="dates" value="{{ x.dates }}"></div>
   </div>
   {% for b in x.bullets %}
-  <div class="bul"><textarea name="bullet_{{ loop.index0 }}" rows="2">{{ b }}</textarea>
+  <div class="bul"><input type="hidden" name="key_{{ loop.index0 }}" value="{{ x.bullet_keys[loop.index0] }}"><textarea name="bullet_{{ loop.index0 }}" rows="2">{{ b }}</textarea>
     <label class="muted" style="font-size:12px;white-space:nowrap"><input type="checkbox" name="remove_{{ loop.index0 }}" value="1"> remove</label></div>
   {% endfor %}
   <label class="small">Add a bullet</label><textarea name="new_bullet" rows="2"></textarea>
