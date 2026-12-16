@@ -86,7 +86,7 @@
 <form class="panel wb" method="post" action="/coach/bullet">
   <input type="hidden" name="bullet_id" value="{{ b.id }}">
   <div class="where">{{ b.where }}</div><div style="margin:2px 0 8px">{{ b.text }}</div>
-  <textarea name="result" rows="1" placeholder="What changed because of it? (for example: about 15 people use it daily)"></textarea>
+  <textarea name="result" rows="1" placeholder="What changed because of it? (for example: the whole sales team uses it every day)"></textarea>
   <div class="bar" style="margin-top:6px"><button class="primary">Add the result</button><button class="quiet" formaction="/coach/bullet/skip">Skip</button></div>
 </form>
 {% else %}<p class="muted">Every resume bullet shows a result.</p>{% endfor %}
