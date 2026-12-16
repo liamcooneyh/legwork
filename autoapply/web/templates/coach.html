@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Coach · Legwork{% endblock %}
+{% block head %}
+<style>
+  .co-hero { display: flex; flex-wrap: wrap; gap: 14px 40px; align-items: flex-end; margin: 6px 0 22px; }
+  .co-big { font: 700 64px/1 var(--head); color: var(--accent); font-variant-numeric: tabular-nums; }
+  .co-big small { font-size: 22px; color: var(--text); margin-left: 6px; }
+  .co-tiles { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom: 22px; }
+  .co-tiles .tile { padding: 14px 18px; } .co-tiles b { display: block; font: 700 30px/1.1 var(--head); font-variant-numeric: tabular-nums; }
+  .co-tiles span { font-weight: 700; font-size: 15px; } .co-tiles small { display: block; color: var(--muted); font-size: 13px; }
+  .trend svg { width: 100%; height: auto; display: block; }
+  .trend .grid line { stroke: var(--divider); } .trend text { fill: var(--muted); font-size: 11px; }
+  .gap { padding: 14px 18px; margin-bottom: 12px; }
+  .gap-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
+  .gap-head b { font: 700 19px/1.3 var(--head); } .gap .ex { color: var(--muted); font-size: 14px; margin: 4px 0 8px; }
+  .gap textarea, .wb textarea { width: 100%; font: inherit; font-size: 14px; padding: 8px 10px; }
+  .wb { padding: 12px 16px; margin-bottom: 10px; } .wb .where { color: var(--muted); font-size: 13px; }
+  .done li { margin: 6px 0; } .done .what { color: var(--muted); font-size: 14px; }
+</style>
+{% endblock %}
+{% block content %}
+{% if msg %}<div class="banner">{{ msg }}</div>{% endif %}
+<h1>Coach</h1>
+<p class="muted">What your best-fit jobs keep asking for that your profile doesn't show yet. Answer one, and every job that asks for it can be re-scored.</p>
+
+{% set c = coverage %}
+<div class="co-hero">
+  <div class="co-big">{{ '%.0f' % (100 * c.coverage) if c.coverage is not none else '–' }}<small>% covered</small></div>
+  <p class="muted" style="max-width:560px;margin:0">Of the required qualifications in your {{ c.jobs }} good-fit jobs (scored 75+), how many your profile shows. Partly counts half. It goes up as you fill gaps and those jobs are re-scored.</p>
+</div>
+
+<div class="co-tiles">
+  <div class="tile panel"><b>{{ gaps | length }}</b><span>Gaps to look at</span><small>most asked-for first</small></div>
+  <div class="tile panel"><b>{{ filled | selectattr('status', 'equalto', 'filled') | list | length }}</b><span>Filled</span><small>added to your profile</small></div>
+  <div class="tile panel"><b>{{ weak | length }}</b><span>Bullets with no result</span><small>a number or outcome would help</small></div>
+  <div class="tile panel"><b>{{ status.done if status.running else '–' }}{% if status.running %}<span style="font-size:15px"> / {{ status.total }}</span>{% endif %}</b>
+    <span>{{ {'rescore': 'Re-scoring', 'drafts': 'Updating drafts', 'topics': 'Grouping topics'}.get(status.what, 'Background work') if status.running else 'Nothing running' }}</span>
+    <small>{{ status.message or ' ' }}</small></div>
+</div>
+
+{% if history | length > 1 %}
+{% set W, H, L, B, T = 720, 150, 36, 22, 8 %}{% set n = history | length %}
+<section class="panel trend" style="padding:16px 20px 8px;margin-bottom:22px">
+  <h2 style="margin:0 0 6px">Coverage over time</h2>
+  <svg viewBox="0 0 {{ W }} {{ H }}" role="img" aria-label="Coverage by day, from {{ history[0].day }} to {{ history[-1].day }}">
+    <g class="grid">{% for f in [0, 0.5, 1] %}{% set y = T + (H - B - T) * (1 - f) %}<line x1="{{ L }}" x2="{{ W }}" y1="{{ y }}" y2="{{ y }}"></line><text x="{{ L - 6 }}" y="{{ y + 4 }}" text-anchor="end">{{ (100 * f) | int }}%</text>{% endfor %}</g>
+    {% set pts = [] %}{% for d in history %}{% set x = L + (W - L - 10) * (loop.index0 / (n - 1)) %}{% set y = T + (H - B - T) * (1 - (d.coverage or 0)) %}{% set _ = pts.append(x ~ ',' ~ y) %}{% endfor %}
+    <polyline points="{{ pts | join(' ') }}" fill="none" stroke="var(--series-apps)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></polyline>
+    {% for d in history %}{% set x = L + (W - L - 10) * (loop.index0 / (n - 1)) %}{% set y = T + (H - B - T) * (1 - (d.coverage or 0)) %}
+    <circle cx="{{ x }}" cy="{{ y }}" r="4" fill="var(--series-apps)" stroke="var(--panel)" stroke-width="2"><title>{{ d.day }}: {{ '%.0f' % (100 * (d.coverage or 0)) }}% covered, {{ d.filled }} filled</title></circle>{% endfor %}
+    <text x="{{ L }}" y="{{ H - 4 }}">{{ history[0].day }}</text><text x="{{ W - 10 }}" y="{{ H - 4 }}" text-anchor="end">{{ history[-1].day }}</text>
+  </svg>
+</section>
+{% endif %}
+
+{% if unlabeled %}
+<div class="banner warn" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+  <span>{{ unlabeled }} requirements from good-fit jobs aren't grouped into topics yet, so they don't show below.</span>
+  <form class="inline" method="post" action="/coach/topics"><button>Group them (a few cents)</button></form>
+</div>
+{% endif %}
+
+<h2 id="gaps">Gaps to fill</h2>
+{% for g in gaps %}
+<div class="panel gap">
+  <div class="gap-head"><b>{{ g.topic }}</b>
+    <span class="pill {{ 'failed' if g.hard else 'needs_manual' }}">{{ g.jobs }} job{{ 's' if g.jobs != 1 }}{% if g.required %} · {{ g.required }} required{% endif %}</span>
+    {% if g.partly %}<span class="pill">partly shown in {{ g.partly }}</span>{% endif %}
+    {% if g.later %}<span class="pill">saved for later</span>{% endif %}</div>
+  <div class="ex">“{{ g.examples | join('” · “') }}”{% if g.companies %} · {{ g.companies | join(', ') }}{% endif %}</div>
+  <form method="post" action="/coach/gap">
+    <input type="hidden" name="topic" value="{{ g.topic }}">
+    <textarea name="what" rows="2" placeholder="Have you done this? Say what you did in a sentence or two, the way you'd tell someone."></textarea>
+    <div class="bar" style="margin-top:8px">
+      <button class="primary" name="action" value="fill">Suggest wording</button>
+      <button name="action" value="not_me">I haven't done this</button>
+      {% if not g.later %}<button class="quiet" name="action" value="later">Later</button>{% endif %}
+    </div>
+  </form>
+</div>
+{% else %}<p class="muted">No open gaps. Nice.</p>{% endfor %}
+
+<h2 id="results">Bullets that could show a result</h2>
+<p class="muted" style="margin-top:-4px">A number or outcome, if there's a real one: time saved, people using it, what changed. Leave it empty and press Skip if there isn't.</p>
+{% for b in weak[:10] %}
+<form class="panel wb" method="post" action="/coach/bullet">
+  <input type="hidden" name="bullet_id" value="{{ b.id }}">
+  <div class="where">{{ b.where }}</div><div style="margin:2px 0 8px">{{ b.text }}</div>
+  <textarea name="result" rows="1" placeholder="What changed because of it? (for example: about 15 people use it daily)"></textarea>
+  <div class="bar" style="margin-top:6px"><button class="primary">Add the result</button><button class="quiet" formaction="/coach/bullet/skip">Skip</button></div>
+</form>
+{% else %}<p class="muted">Every resume bullet shows a result.</p>{% endfor %}
+{% if weak | length > 10 %}<p class="muted">{{ weak | length - 10 }} more after these.</p>{% endif %}
+
+<h2 id="done">Filled so far</h2>
+{% if filled %}<ul class="done">{% for f in filled %}
+  <li><span class="pill {{ 'applied' if f.status == 'filled' else '' }}">{{ 'filled' if f.status == 'filled' else "haven't done" }}</span>
+    <b>{{ f.topic.replace('bullet:', 'Bullet ') }}</b> <span class="muted" style="font-size:13px">· {{ f.updated_at | et }}</span>
+    {% if f.added %}<div class="what">{{ f.added }}</div>{% endif %}</li>{% endfor %}</ul>
+{% else %}<p class="muted">Nothing yet. Answers you give above show up here.</p>{% endif %}
+
+<div class="panel" style="padding:14px 18px;margin-top:20px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+  <span style="flex:1;min-width:260px">Changed your profile? Put your current bullets and summaries into the applications you haven't sent. It's free: no Claude.</span>
+  <form class="inline" method="post" action="/coach/drafts"><button>Update open drafts</button></form>
+</div>
+{% if status.running %}<script>setTimeout(function () { location.reload(); }, 4000);</script>{% endif %}
+{% endblock %}

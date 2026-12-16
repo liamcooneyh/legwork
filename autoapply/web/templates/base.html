@@ -213,7 +213,7 @@
 {% set path = request.url.path if request else '' %}
 <header><div class="wrap">
   <a class="brand{% if running %} running{% endif %}" href="/" title="{{ 'A run is going' if running else 'Overview' }}"><span class="dot"></span>LEGWORK</a>
-  {% set main_links = [('/', 'Overview'), ('/jobs?status=ready', 'Ready'), ('/applications', 'Applications'), ('/impact', 'Impact'), ('/jobs', 'Jobs'), ('/linkedin', 'LinkedIn')] %}
+  {% set main_links = [('/', 'Overview'), ('/jobs?status=ready', 'Ready'), ('/applications', 'Applications'), ('/impact', 'Impact'), ('/coach', 'Coach'), ('/jobs', 'Jobs'), ('/linkedin', 'LinkedIn')] %}
   {% set more_links = [('/companies', 'Companies'), ('/filters', 'Filters'), ('/filtered', 'Filtered out'), ('/profile', 'Profile'), ('/settings', 'Settings')] %}
   {% macro is_on(href) %}{% set base = href.split('?')[0] %}{{ 'on' if (path == '/' and href == '/') or (base != '/' and path.startswith(base) and (('status=ready' in href) == (request.query_params.get('status') == 'ready'))) else '' }}{% endmacro %}
   {% set more_on = namespace(label='') %}{% for href, label in more_links %}{% if is_on(href) %}{% set more_on.label = label %}{% endif %}{% endfor %}

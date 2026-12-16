@@ -13,6 +13,7 @@ from . import db, profile_store
 
 GOOD = (db.MATCHED, db.READY, db.NEEDS_MANUAL, db.HELD, db.APPLIED, db.MANUAL_LINKEDIN)
 MIN_SCORE = 75
+YEARS = re.compile(r"\b\d+\s*(?:-\s*\d+\s*)?\+?\s*(?:or more\s+)?years?\b", re.I)   # a years ask, not a skill to fill
 RESULT = re.compile(r"\d|\b(?:saved|cut|reduced|increased|grew|doubled|halved|faster|fewer|more than|from \w+ to)\b", re.I)
 
 
@@ -54,7 +55,9 @@ def gaps(min_score: int = MIN_SCORE, limit: int = 40) -> list[dict[str, Any]]:
         g = answered.get(r["topic"], {})
         if g.get("status") in ("not_me", "filled"):
             continue
-        texts = list(dict.fromkeys((r["texts"] or "").split(" ¦ ")))
+        texts = [t for t in dict.fromkeys((r["texts"] or "").split(" ¦ ")) if not YEARS.search(t)]
+        if not texts:       # only asked as a number of years, which the coach can't fill
+            continue
         out.append({"topic": r["topic"], "jobs": r["jobs"], "required": r["required"] or 0, "hard": bool(r["hard"]),
                     "partly": r["partly"] or 0, "examples": texts[:3], "companies": (r["companies"] or "").split(",")[:6],
                     "later": g.get("status") == "later",

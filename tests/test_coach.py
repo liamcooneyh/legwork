@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from autoapply import coach, db, profile_store
 
 
@@ -15,14 +17,22 @@ def R(text, status, topic, kind="required"):
     return {"text": text, "kind": kind, "status": status, "evidence": "", "hard": False, "topic": topic}
 
 
+
+@pytest.fixture(autouse=True)
+def own_database(tmp_path, monkeypatch):
+    """These tests change the profile, so they get a database of their own."""
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+
 def test_gaps_count_good_fit_jobs_and_hide_answered_ones():
     db.init()
     _job(1, 88, db.READY, [R("dbt in production", "not_met", "dbt"), R("SQL", "met", "sql")])
     _job(2, 80, db.MATCHED, [R("Experience with dbt", "partly", "DBT "), R("Looker", "not_met", "looker", "preferred")])
     _job(3, 40, db.REJECTED, [R("dbt", "not_met", "dbt")])            # not a good fit: doesn't count
+    _job(4, 90, db.READY, [R("5+ years of data analytics", "not_met", "data analytics experience")])   # years: not a gap
     g = {x["topic"]: x for x in coach.gaps()}
     assert g["dbt"]["jobs"] == 2 and g["dbt"]["required"] == 2 and "looker" in g and "sql" not in g
-    assert coach.coverage()["coverage"] == (1 + 0.5) / 3              # required items: met, not met, partly
+    assert "data analytics experience" not in g
+    assert coach.coverage()["coverage"] == (1 + 0.5) / 4              # required items: met, not met, partly, not met
     coach.set_gap("dbt", "not_me")
     assert "dbt" not in {x["topic"] for x in coach.gaps()}
     assert [f["topic"] for f in coach.filled()] == ["dbt"]
