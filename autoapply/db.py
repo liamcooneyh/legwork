@@ -115,6 +115,46 @@ CREATE TABLE IF NOT EXISTS spend (
     day TEXT PRIMARY KEY,             -- YYYY-MM-DD (UTC)
     usd REAL NOT NULL DEFAULT 0
 );
+
+-- Each scored job's requirements, one row each, so gaps can be counted across jobs.
+CREATE TABLE IF NOT EXISTS requirements (
+    job_id TEXT NOT NULL,
+    n INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    kind TEXT,                        -- required | preferred
+    hard INTEGER,                     -- a named tool, certification, domain, or infra skill
+    status TEXT,                      -- met | partly | not_met
+    evidence TEXT,
+    topic TEXT,                       -- a short label shared by similar requirements ("dbt", "Salesforce CPQ")
+    PRIMARY KEY (job_id, n)
+);
+CREATE INDEX IF NOT EXISTS requirements_topic ON requirements(topic);
+
+-- Which profile items went into each prepared application ("summary" or a bullet id like "acme.3").
+CREATE TABLE IF NOT EXISTS draft_items (
+    application_id INTEGER NOT NULL,
+    item_id TEXT NOT NULL,
+    text TEXT,
+    PRIMARY KEY (application_id, item_id)
+);
+
+-- Your answer to each gap the coach asks about.
+CREATE TABLE IF NOT EXISTS gaps (
+    topic TEXT PRIMARY KEY,
+    status TEXT NOT NULL DEFAULT 'open',   -- open | filled | not_me | later
+    answer TEXT,
+    added TEXT,                       -- what went into the profile
+    updated_at TEXT
+);
+
+-- One row a day: how well the profile covers what good-fit jobs ask for.
+CREATE TABLE IF NOT EXISTS coach_progress (
+    day TEXT PRIMARY KEY,
+    jobs INTEGER,
+    coverage REAL,                    -- share of requirements met (partly counts half), 0-1
+    open_gaps INTEGER,
+    filled INTEGER
+);
 """
 
 # Job statuses, in pipeline order.
@@ -396,6 +436,50 @@ def set_score(job_id: str, score: int, detail: dict[str, Any], status: str) -> N
             (score, json.dumps(detail), status, now(), job_id),
         )
         _event(conn, job_id, "score", f"scored {score}/100 → {status}")
+        save_requirements(conn, job_id, detail.get("requirements") or [])
+
+
+def topic_key(text: str) -> str:
+    return re.sub(r"\s+", " ", (text or "").strip().lower())[:80]
+
+
+def save_requirements(conn: sqlite3.Connection, job_id: str, reqs: list[dict[str, Any]]) -> None:
+    conn.execute("DELETE FROM requirements WHERE job_id=?", (job_id,))
+    conn.executemany(
+        "INSERT INTO requirements (job_id, n, text, kind, hard, status, evidence, topic) VALUES (?,?,?,?,?,?,?,?)",
+        [(job_id, n, r.get("text", ""), r.get("kind"), int(bool(r.get("hard"))), r.get("status"), r.get("evidence"),
+          topic_key(r.get("topic") or "")) for n, r in enumerate(reqs)])
+
+
+def backfill_requirements() -> int:
+    """Fill the requirements table from jobs scored before it existed (once)."""
+    with connect() as conn:
+        if conn.execute("SELECT 1 FROM requirements LIMIT 1").fetchone():
+            return 0
+        rows = conn.execute("SELECT id, score_json FROM jobs WHERE score_json IS NOT NULL").fetchall()
+        n = 0
+        for r in rows:
+            try:
+                reqs = json.loads(r["score_json"]).get("requirements") or []
+            except (ValueError, AttributeError):
+                continue
+            if reqs:
+                save_requirements(conn, r["id"], reqs)
+                n += 1
+        return n
+
+
+def record_draft(app_id: int, resume: dict[str, Any]) -> None:
+    """Remember which profile items a prepared resume used."""
+    items = {"summary": resume.get("summary", "")}
+    for sec in (*resume.get("experience", []), *resume.get("projects", [])):
+        for b in sec.get("bullets", []):
+            for i in b.get("source_ids", [])[:1]:
+                items[i] = b.get("text", "")
+    with connect() as conn:
+        conn.execute("DELETE FROM draft_items WHERE application_id=?", (app_id,))
+        conn.executemany("INSERT INTO draft_items (application_id, item_id, text) VALUES (?,?,?)",
+                         [(app_id, k, v) for k, v in items.items()])
 
 
 def set_tracking(job_id: str, stage: str | None, notes: str | None, via: str = "") -> None:
@@ -569,6 +653,12 @@ def finish_application(app_id: int, outcome: str, detail: str | None, artifacts:
             "answers_json=?, log=? WHERE id=?",
             (now(), outcome, detail, json.dumps(artifacts), json.dumps(answers), "\n".join(log), app_id),
         )
+    resume = env.artifacts_dir / (artifacts.get("dir") or "_none_") / "resume.json"
+    if resume.is_file():
+        try:
+            record_draft(app_id, json.loads(resume.read_text()))
+        except (ValueError, OSError):
+            pass
 
 
 def update_answers(app_id: int, answers: list[dict[str, Any]]) -> None:
