@@ -4,7 +4,7 @@ Uses the drive.file scope: the app can only see and change files and folders it 
 itself, never the rest of your Drive.
 
     Job Applications/
-      Acme – Data Analyst (2026-01-15)/
+      Acme - Data Analyst (2026-01-15)/
         Jane_Doe_Resume.pdf
         Cover_Letter.pdf
         Application summary.txt
@@ -110,7 +110,7 @@ def copy_application(job: dict, files_dir: Path, artifacts: dict, answers: list[
     """Upload one application's materials; returns the Drive folder link."""
     drive = Drive()
     root = drive.folder(root_name)
-    title = f"{job['company']} – {job['title']} ({applied_on})".replace("/", "-")[:180]
+    title = f"{job['company']} - {job['title']} ({applied_on})".replace("/", "-")[:180]
     folder = drive.folder(title, root["id"])
     if artifacts.get("resume") and (files_dir / artifacts["resume"]).exists():
         drive.upload(files_dir / artifacts["resume"], folder["id"], "application/pdf")

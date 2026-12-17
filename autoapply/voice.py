@@ -39,9 +39,15 @@ def tells(text: str, never: list[str] | tuple = ()) -> list[str]:
     return phrase_tells(text, never) + counts[:3]
 
 
+def plain_dashes(text: str) -> str:
+    """En and em dashes as the plain hyphen the candidate types, for names and dates where a comma won't do."""
+    return text.replace("—", "-").replace("–", "-")
+
+
 def tidy(text: str) -> str:
-    """Fixes that need no judgment: no em dashes, and no filler 'just'."""
-    text = re.sub(r"\s*—\s*", ", ", text)
+    """Fixes that need no judgment: plain hyphens only (an em dash in a sentence becomes a comma), and no
+    filler 'just'."""
+    text = re.sub(r"\s*—\s*", ", ", text).replace("–", "-")
 
     def drop(m: re.Match) -> str:
         return m.group(1).upper() if m.group(0)[0] == "J" else m.group(1)

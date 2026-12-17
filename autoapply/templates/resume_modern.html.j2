@@ -35,7 +35,7 @@
   <div class="role">
     <div class="row">
       <div><span class="title">{% for t in role.earlier_titles | reverse %}{{ t.title }} &rarr; {% endfor %}{{ role.title }}</span>{% if role.company %}<span class="muted">, {{ role.company }}{% if role.location %} · {{ role.location }}{% endif %}</span>{% endif %}</div>
-      <div class="dates">{{ role.earlier_titles[-1].start if role.earlier_titles else role.start }} – {{ role.end }}</div>
+      <div class="dates">{{ role.earlier_titles[-1].start if role.earlier_titles else role.start }} - {{ role.end }}</div>
     </div>
     {% if role.bullets %}<ul>{% for b in role.bullets %}<li>{{ b.text }}</li>{% endfor %}</ul>{% endif %}
   </div>

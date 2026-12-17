@@ -37,7 +37,7 @@
   {% for role in r.experience %}
   <div class="row">
     <div class="left">{% for t in role.earlier_titles | reverse %}{{ t.title }} &rarr; {% endfor %}{{ role.title }}{% if role.company %} &middot; <span class="company">{{ role.company }}</span>{% endif %}{% if role.location %} <span class="loc">&middot; {{ role.location }}</span>{% endif %}{% if role.note %} <span class="loc">&middot; {{ role.note }}</span>{% endif %}</div>
-    <div class="dates">{{ role.earlier_titles[-1].start if role.earlier_titles else role.start }} – {{ role.end }}</div>
+    <div class="dates">{{ role.earlier_titles[-1].start if role.earlier_titles else role.start }} - {{ role.end }}</div>
   </div>
   {% if role.bullets %}<ul>{% for b in role.bullets %}<li>{{ b.text }}</li>{% endfor %}</ul>{% endif %}
   {% endfor %}
@@ -58,7 +58,7 @@
   {% for ed in p.education %}
   <div class="row">
     <div class="left">{{ ed.school }}</div>
-    <div class="dates">{% if ed.start %}{{ ed.start }} – {% endif %}{% if ed.end %}{{ "Graduated " if not ed.start }}{{ ed.end }}{% endif %}</div>
+    <div class="dates">{% if ed.start %}{{ ed.start }} - {% endif %}{% if ed.end %}{{ "Graduated " if not ed.start }}{{ ed.end }}{% endif %}</div>
   </div>
   <div class="sub">{{ ed.degree }}{% if ed.details %} &middot; {{ ed.details }}{% endif %}{% if ed.gpa %} &middot; GPA {{ ed.gpa }}{% endif %}</div>
   {% endfor %}
