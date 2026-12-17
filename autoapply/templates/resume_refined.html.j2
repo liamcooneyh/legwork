@@ -46,7 +46,7 @@
     {% else %}
     <div class="left"><b>{{ titles }}</b>{% if role.company %} · {{ role.company }}{% endif %}{% if role.location %} <span class="muted">· {{ role.location }}</span>{% endif %}</div>
     {% endif %}
-    <div class="dates">{{ role.earlier_titles[-1].start if role.earlier_titles else role.start }} – {{ role.end }}</div>
+    <div class="dates">{{ role.earlier_titles[-1].start if role.earlier_titles else role.start }} - {{ role.end }}</div>
   </div>
   {% if opt.company_first and role.company %}<div class="role-title">{{ titles }}</div>{% endif %}
   {% if role.bullets %}<ul>{% for b in role.bullets %}<li>{{ b.text }}</li>{% endfor %}</ul>{% endif %}

@@ -30,7 +30,7 @@ def test_yes_no_conflicts():
 
 
 def test_salary_must_fall_in_profile_range():
-    want = "$120,000–$150,000"
+    want = "$120,000-$150,000"
     assert m.check_answer(("salary", want), ["$120000"]) is None
     assert m.check_answer(("salary", want), ["150k"]) is None
     assert m.check_answer(("salary", want), ["$90000"])
@@ -65,7 +65,7 @@ def _profile():
     return Profile.model_validate({
         "personal": {"first_name": "Jane", "last_name": "Doe", "email": "jane@example.com"},
         "work_authorization": {"authorized_us": True, "requires_sponsorship": False},
-        "preferences": {"desired_salary": "$120,000–$150,000"},
+        "preferences": {"desired_salary": "$120,000-$150,000"},
         "eeo": {"gender": "Male"},
     })
 
@@ -99,16 +99,16 @@ def test_score_is_added_up_from_parts():
 
 def test_salary_band_from_posted_range():
     band = lambda posted: m.salary_band(posted, 60_000)  # noqa: E731
-    assert band("$132K - $165K") == "$135,000–$165,000"       # a $30k band, not below their minimum
-    assert band("$170K - $210K") == "$180,000–$210,000"       # $30k band ending at their top
-    assert band("USD 147,000–165,000 (per-year-salary)") == "$150,000–$165,000"   # never below their minimum
-    assert band("$141.5K - $192K") == "$160,000–$190,000"     # round figures, to the nearest $5k
-    assert band("$53K - $79K") == "$60,000–$75,000"         # the floor; rounded down, never above their top
-    assert band("$190K - $270K") == "$230,000–$260,000"       # no higher than their midpoint
-    assert band("$115K - $130K") == "$115,000–$130,000"       # their minimum is above the floor
+    assert band("$132K - $165K") == "$135,000-$165,000"       # a $30k band, not below their minimum
+    assert band("$170K - $210K") == "$180,000-$210,000"       # $30k band ending at their top
+    assert band("USD 147,000–165,000 (per-year-salary)") == "$150,000-$165,000"   # never below their minimum
+    assert band("$141.5K - $192K") == "$160,000-$190,000"     # round figures, to the nearest $5k
+    assert band("$53K - $79K") == "$60,000-$75,000"         # the floor; rounded down, never above their top
+    assert band("$190K - $270K") == "$230,000-$260,000"       # no higher than their midpoint
+    assert band("$115K - $130K") == "$115,000-$130,000"       # their minimum is above the floor
     assert band("$40K - $60K") == "$60,000"                   # their top is the floor
     assert band("$45K - $55K") == "$55,000"                   # their top is under the floor: their top
-    assert band("$55 – $65 per hour") == "$55–$65 per hour"
+    assert band("$55 – $65 per hour") == "$55-$65 per hour"
     assert band("Competitive") is None and band("") is None
 
 
@@ -116,10 +116,10 @@ def test_salary_check_uses_the_posting_band():
     profile = _profile()
     field = {"label": "What are your salary expectations?", "type": "text", "options": []}
     check = m.expected(field, profile, True, "$170K - $210K")
-    assert check == ("salary", "$180,000–$210,000")
+    assert check == ("salary", "$180,000-$210,000")
     assert m.check_answer(check, ["$185,000"]) is None
-    assert m.check_answer(check, ["$120,000–$150,000"])
-    assert m.expected(field, profile, True, "")[1] == "$120,000–$150,000"   # no posted range: the profile's
+    assert m.check_answer(check, ["$120,000-$150,000"])
+    assert m.expected(field, profile, True, "")[1] == "$120,000-$150,000"   # no posted range: the profile's
     hourly = m.expected(field, profile, True, "$55 – $65 per hour")
     assert m.check_answer(hourly, ["65"]) is None
 

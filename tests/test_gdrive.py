@@ -33,8 +33,8 @@ def test_copy_application_creates_folders_and_uploads(monkeypatch, tmp_path):
     link = gdrive.copy_application(job, tmp_path, {"resume": "Resume.pdf", "cover_letter": "Cover_Letter.pdf"},
                                    answers, "2026-01-15")
     assert link == "https://drive/2"
-    assert list(folders) == ["Job Applications", "Acme – Data Analyst (2026-01-15)"]
-    assert folders["Acme – Data Analyst (2026-01-15)"] == ["folder1"]
+    assert list(folders) == ["Job Applications", "Acme - Data Analyst (2026-01-15)"]
+    assert folders["Acme - Data Analyst (2026-01-15)"] == ["folder1"]
     assert sum(1 for m, p in calls if "upload" in p) == 3  # resume, cover letter, summary
     summary = (tmp_path / "Application summary.txt").read_text()
     assert "Why Acme?" in summary and "Salary" not in summary

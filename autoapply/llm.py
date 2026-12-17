@@ -709,7 +709,7 @@ class LLM:
             "Keep it polished enough for an application, and keep every sentence that is already plain exactly as it is.\n"
             "- Never change who did what: 'I built' stays 'I built', and 'helped build', 'supported', and 'demo' stay "
             "where they already are. An answer must still answer every part of its question.\n"
-            "- Use the Oxford comma, and no em dashes.\n"
+            "- Use the Oxford comma, and no em dashes or en dashes: a plain hyphen only.\n"
             "Return a fix only for items that need one, with the whole item's new text. An empty list is a good result."
         )
         blocks = []
@@ -921,7 +921,7 @@ class LLM:
             "what they do. Use the posting only to decide which of his work is relevant.\n"
             "- Don't explain how his background \"matches\" or \"maps to\" the role. Say what he did and let them connect it.\n"
             "- No tool lists. Name a tool only when it's the point of the sentence, at most two in the whole message.\n"
-            "- Plain words, contractions, short sentences. No em dashes, semicolons, or colons before lists. Oxford comma "
+            "- Plain words, contractions, short sentences. No em dashes, en dashes, semicolons, or colons before lists. Oxford comma "
             "in any list.\n"
             "- No flattery, buzzwords, exclamation points, or \"I hope this finds you well\".\n"
             "Bad (parrots the posting, explains the match): \"Acme's pitch, agents that run processes across messy legacy "
@@ -1078,7 +1078,7 @@ class LLM:
     def suggest_addition(self, gap: str, statement: str, job_title: str) -> ProfileAddition:
         """Turn the candidate's own words about a gap into a resume bullet, fact, or skill."""
         p = self.profile
-        roles = [{"id": e.id, "role": f"{e.title} at {e.company} ({e.start}–{e.end})"} for e in p.experience]
+        roles = [{"id": e.id, "role": f"{e.title} at {e.company} ({e.start} - {e.end})"} for e in p.experience]
         roles += [{"id": x.id, "role": f"Project: {x.name}"} for x in p.projects]
         task = (
             "Task: the candidate is correcting a gap a job-fit check found. Turn their own statement into ONE "
@@ -1156,7 +1156,7 @@ class LLM:
 
     def candidate_snapshot(self, preferences: str) -> str:
         p = self.profile
-        roles = "; ".join(f"{e.title} at {e.company} ({e.start}–{e.end})" for e in p.experience)
+        roles = "; ".join(f"{e.title} at {e.company} ({e.start} - {e.end})" for e in p.experience)
         skills = "; ".join(f"{g.name}: {', '.join(g.items[:8])}" for g in p.skills)
         return f"Experience: {roles}\nSkills: {skills}\nWhat they're looking for:\n{preferences}"
 

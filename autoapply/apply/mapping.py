@@ -147,7 +147,7 @@ def deterministic(field: dict, profile: Profile) -> str | None:
     if has("most recent job title") or (short and has("current title", "job title", "current role", "position title")):
         return role.title if role else None
     if short and has("school", "university", "college") and profile.education:
-        return profile.education[0].school.split("—")[0].strip()
+        return re.split(r"\s+[-–—]\s+|—", profile.education[0].school)[0].strip()
     for sa in profile.standard_answers:
         if sa.question.lower() in field.get("label", "").lower():
             return sa.answer
@@ -282,7 +282,7 @@ def salary_band(compensation: str | None, lowest: int = 0) -> str | None:
     suffix = " per hour" if hourly else ""
     if low >= top or lo >= hi:
         return f"${hi:,.0f}{suffix}"
-    return f"${lo:,.0f}–${hi:,.0f}{suffix}"
+    return f"${lo:,.0f}-${hi:,.0f}{suffix}"
 
 
 def expected(field: dict, profile: Profile, accept_consents: bool, compensation: str = "") -> tuple[str, str] | None:

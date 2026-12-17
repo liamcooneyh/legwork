@@ -12,8 +12,10 @@ from playwright.sync_api import Browser
 
 from .llm import TailoredResume
 from .profile import Profile
+from .voice import plain_dashes
 
-_env = Environment(loader=PackageLoader("autoapply", "templates"), autoescape=select_autoescape(["j2", "html"]))
+_env = Environment(loader=PackageLoader("autoapply", "templates"), autoescape=select_autoescape(["j2", "html"]),
+                   finalize=lambda v: plain_dashes(v) if isinstance(v, str) else v)
 
 
 def _display_url(url: str) -> str:
